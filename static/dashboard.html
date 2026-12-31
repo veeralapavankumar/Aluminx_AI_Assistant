@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent analytics</title>
+<style>body{font:15px system-ui;margin:0;padding:16px;background:#f5f4fb;color:#222}
+section{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;overflow-x:auto}h2{font-size:16px;margin:0 0 8px}
+td,th{padding:4px 12px 4px 0;text-align:left}meter{width:140px}</style>
+<h1>Agent analytics</h1><div id="out"></div>
+<script>
+const el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
+(async()=>{
+  const r=await fetch('/stats',{headers:{'X-Admin-Key':prompt('Admin key')||''}});
+  if(!r.ok)return out.append('Wrong admin key. Reload to try again.');
+  const {conversations,...groups}=await r.json();
+  for(const [title,data] of Object.entries(groups)){
+    const s=el('section'),t=el('table'),max=Math.max(...Object.values(data),1);s.append(el('h2',title),t);
+    for(const [k,v] of Object.entries(data)){const tr=t.insertRow();tr.append(el('td',k),el('td',v));
+      if(title!='Totals'){const m=el('meter');m.max=max;m.value=v;tr.insertCell().append(m)}}
+    out.append(s)}
+  const s=el('section'),t=el('table');s.append(el('h2','Conversations'),t);
+  const h=t.insertRow();['Chat','Queries','Input','Output','Cost (USD)'].forEach(x=>h.append(el('th',x)));
+  conversations.forEach(c=>{const tr=t.insertRow();[c.chat,c.queries,c.input,c.output,c.cost.toFixed(6)].forEach(x=>tr.append(el('td',x)))});
+  out.append(s);
+})();
+</script>

@@ -1,0 +1,75 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alumnx Assistant</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:15px system-ui;background:#efeae2;color:#111}
+header,form{display:flex;gap:8px;padding:10px;align-items:center}header{background:#075e54;color:#fff}
+select,input,button{font:inherit;padding:8px 12px;border-radius:20px;border:1px solid #ccc;min-width:0}
+header select{flex:1}button{background:#008069;color:#fff;border:0}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:80%;padding:8px 10px;border-radius:8px;background:#fff;white-space:pre-wrap}
+.user{align-self:flex-end;background:#d9fdd3}small{display:block;color:#667;font-size:11px}
+#text{flex:1}
+.fb{font-size:11px;padding:3px 8px;margin:4px 4px 0 0;background:#eee;color:#222}.fb.on{background:#008069;color:#fff}a{overflow-wrap:anywhere}
+</style>
+<header><select id="list" aria-label="Chats"></select><button id="new">New chat</button></header>
+<small style="text-align:center">Use a sample resume. Messages are processed and logged by an external AI service.</small>
+<div id="log"></div>
+<small id="total" style="text-align:center"></small>
+<form id="form"><input type="file" id="file" accept=".pdf,.docx" hidden><button type="button" id="clip" aria-label="Upload resume">📎</button><input id="text" placeholder="Type a message" maxlength="2000" required><button id="send">Send</button></form>
+<script>
+const $=id=>document.getElementById(id);
+let token=sessionStorage.t, cid, tokens=0, cost=0;
+async function api(path,body,method){
+  const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json',Authorization:token||''},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(r.status==401&&path!='/login'){delete sessionStorage.t;location.reload()}
+  if(!r.ok)throw Error(typeof d.detail=='string'?d.detail:'Name: 3+ letters or numbers. Password: 6+ characters.');
+  return d;
+}
+function show(m){
+  const d=document.createElement('div');d.className='m '+m.role;m.text.split(/(https?:\/\/\S+)/).forEach((p,i)=>{if(i%2){const a=document.createElement('a');a.href=a.textContent=p;a.target='_blank';a.rel='noopener';d.append(a)}else d.append(p)});
+  if(m.cost){const t=m.input_tokens+m.output_tokens+m.embed_tokens;tokens+=t;cost+=m.cost;
+    const s=document.createElement('small');
+    s.textContent=`in ${m.input_tokens}, out ${m.output_tokens}, embed ~${m.embed_tokens}, $${m.cost.toFixed(6)}`;d.append(s);
+    $('total').textContent=`This chat: ${tokens} tokens, $${cost.toFixed(6)}`}
+  if(m.role=='assistant'&&m.id){const row=document.createElement('div');
+    ['Happy','Neutral','Not happy'].forEach(v=>{const b=document.createElement('button');b.textContent=v;b.className='fb'+(m.feedback==v?' on':'');
+      b.onclick=async()=>{await api(`/messages/${m.id}/feedback`,{value:v});row.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b))};row.append(b)});d.append(row)}
+  $('log').append(d);d.scrollIntoView();return d;
+}
+async function open_(id){cid=id;tokens=cost=0;$('log').textContent=$('total').textContent='';(await api('/chats/'+id)).forEach(show)}
+async function load(id){
+  let chats=await api('/chats');
+  if(!chats.length){await api('/chats',null,'POST');chats=await api('/chats')}
+  $('list').replaceChildren(...chats.map(c=>new Option(c.title,c.id)));
+  $('list').value=id||chats[0].id;await open_($('list').value);
+}
+$('list').onchange=e=>open_(e.target.value);
+$('new').onclick=async()=>load((await api('/chats',null,'POST')).id);
+$('form').onsubmit=async e=>{
+  e.preventDefault();const text=$('text').value.trim(),id=cid;if(!text)return;
+  $('text').value='';$('send').disabled=$('list').disabled=$('new').disabled=true;
+  show({role:'user',text});const wait=show({role:'assistant',text:'typing…'});
+  try{const m=await api('/chats/'+id,{text});wait.remove();show(m);
+    const o=$('list').selectedOptions[0];if(o.text=='New chat')o.text=text.slice(0,40)}
+  catch(err){wait.textContent=err.message}
+  $('send').disabled=$('list').disabled=$('new').disabled=false;
+};
+$('clip').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;const body=new FormData();body.append('file',f);
+  $('send').disabled=$('clip').disabled=$('list').disabled=$('new').disabled=true;
+  const wait=show({role:'assistant',text:'Reading your resume…'});
+  try{const r=await fetch(`/chats/${cid}/resume`,{method:'POST',headers:{Authorization:token},body});const d=await r.json();
+    if(!r.ok)throw Error(d.detail);await open_(cid)}catch(e){wait.textContent=e.message}
+  $('file').value='';$('send').disabled=$('clip').disabled=$('list').disabled=$('new').disabled=false;
+};
+(async()=>{
+  while(!token){
+    const name=prompt('Username (new names create an account)'),password=name&&prompt('Password (6+ characters)');
+    if(!password)return;
+    try{token=sessionStorage.t=(await api('/login',{name,password})).token}catch(e){alert(e.message)}
+  }
+  load();
+})();
+</script>
