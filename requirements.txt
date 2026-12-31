@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+google-genai
+chromadb
+sqlalchemy
+psycopg[binary]
+python-dotenv
+python-multipart
+pypdf
+python-docx
+mcp>=1.10,<2
