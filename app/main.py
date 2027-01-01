@@ -2,10 +2,10 @@ import os, io, json, hmac, hashlib, secrets, logging, collections
 from fastapi import FastAPI, HTTPException, Header, Depends, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from db import Session, User, Conversation, Message
+from .db import Session, User, Conversation, Message
 from pypdf import PdfReader
 from docx import Document
-from agent import answer, recommend, llm
+from .agent import answer, recommend, llm
 
 app = FastAPI()
 SECRET = os.environ["APP_SECRET"].encode()
