@@ -125,7 +125,7 @@ def resume(cid: int, file: UploadFile, user=Depends(current_user)):
         except HTTPException:
             raise
         except Exception as e:
-            logging.error("resume failed: %s", type(e).__name__)
+            logging.error("resume failed: %s %s", type(e).__name__, str(e)[:300])
             raise failure(e)
         return save(db, c, "Uploaded my resume", reply, stages, "Jobs")
 
