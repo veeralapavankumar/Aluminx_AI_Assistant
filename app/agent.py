@@ -1,5 +1,5 @@
 import os, re, json, pathlib, functools, chromadb
-import jobs
+from . import jobs, ranking
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
